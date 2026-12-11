@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Service Desk</title>
+<style>
+  :root { --ink:#1f2933; --muted:#616e7c; --line:#d9e2ec; --bg:#f5f7fa; --accent:#1f6feb; --p1:#c62828; --p2:#ef6c00; --p3:#2e7d32; --p4:#546e7a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
+  header { background:#102a43; color:#fff; padding:12px 24px; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header .who { font-size:13px; opacity:.9; }
+  main { max-width:1300px; margin:24px auto; padding:0 16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin-bottom:20px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  input, select, textarea { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  textarea { min-height:80px; resize:vertical; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:12px; } .row > * { flex:1; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); font-weight:600; }
+  td:first-child, td:nth-child(3), td:nth-child(4) { white-space:nowrap; }
+  tr.click { cursor:pointer; } tr.click:hover { background:#f0f4f8; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:600; color:#fff; }
+  .P1 { background:var(--p1); } .P2 { background:var(--p2); } .P3 { background:var(--p3); } .P4 { background:var(--p4); }
+  .status { background:#e4e7eb; color:var(--ink); }
+  .warn { color:var(--p1); font-weight:600; }
+  .muted { color:var(--muted); }
+  .msg { padding:8px 12px; border-radius:6px; margin-top:10px; display:none; }
+  .msg.ok { background:#e3f9e5; display:block; } .msg.err { background:#ffe3e3; display:block; }
+  #login { max-width:380px; margin:60px auto; }
+  .grid { display:grid; grid-template-columns: 1fr 1.6fr; gap:20px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  ul.history { padding-left:18px; margin:6px 0; } ul.history li { margin-bottom:4px; }
+  pre.desc { white-space:pre-wrap; font-family:inherit; background:var(--bg); padding:10px; border-radius:6px; margin:6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IT Service Desk</h1>
+  <span class="who" id="who"></span>
+  <button class="secondary" id="signout" style="display:none">Sign out</button>
+</header>
+
+<main>
+  <section id="login" class="card">
+    <h2>Sign in</h2>
+    <form id="loginForm">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <div style="margin-top:14px"><button type="submit">Sign in</button></div>
+      <div id="loginMsg" class="msg"></div>
+    </form>
+  </section>
+
+  <section id="app" style="display:none">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Open a ticket</h2>
+          <form id="newForm">
+            <label for="title">Title</label>
+            <input id="title" maxlength="200" required placeholder="e.g. VPN will not connect">
+            <div class="row">
+              <div>
+                <label for="priority">Priority</label>
+                <select id="priority">
+                  <option value="P1">P1 - Critical (service down)</option>
+                  <option value="P2">P2 - High</option>
+                  <option value="P3" selected>P3 - Normal</option>
+                  <option value="P4">P4 - Low</option>
+                </select>
+              </div>
+            </div>
+            <label for="description">Description</label>
+            <textarea id="description" maxlength="4000" placeholder="What happened? What did you try?"></textarea>
+            <label for="file">Attachment (optional: screenshot or log)</label>
+            <input id="file" type="file">
+            <div style="margin-top:14px"><button type="submit" id="createBtn">Submit ticket</button></div>
+            <div id="newMsg" class="msg"></div>
+          </form>
+          <p class="muted" id="emailHint" style="margin-top:14px"></p>
+        </div>
+
+        <div class="card" id="detail" style="display:none"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; align-items:center; gap:12px">
+          <h2 style="flex:1" id="listTitle">Tickets</h2>
+          <span class="muted" id="refreshed"></span>
+          <button class="secondary" id="refresh">Refresh</button>
+        </div>
+        <table>
+          <thead><tr id="headRow"></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="muted" id="empty" style="display:none">No tickets yet.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// Values filled in by Terraform at deploy time
+var CONFIG = {
+  apiUrl: "${api_url}",
+  clientId: "${client_id}",
+  region: "${region}",
+  helpAddress: "${help_address}"
+};
+
+var state = { idToken: null, email: "", isAgent: false, selected: null };
+
+function $(id) { return document.getElementById(id); }
+
+function store(key, value) {
+  try { if (value === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch (e) {}
+}
+function load(key) {
+  try { return sessionStorage.getItem(key); } catch (e) { return null; }
+}
+
+function showMsg(el, text, ok) {
+  el.textContent = text;
+  el.className = "msg " + (ok ? "ok" : "err");
+}
+
+function decodeJwt(token) {
+  var part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  while (part.length % 4) part += "=";
+  return JSON.parse(decodeURIComponent(escape(atob(part))));
+}
+
+function el(tag, attrs, children) {
+  var node = document.createElement(tag);
+  attrs = attrs || {};
+  Object.keys(attrs).forEach(function (k) {
+    if (k === "text") node.textContent = attrs[k];
+    else if (k === "class") node.className = attrs[k];
+    else if (k.indexOf("on") === 0) node.addEventListener(k.substring(2), attrs[k]);
+    else node.setAttribute(k, attrs[k]);
+  });
+  (children || []).forEach(function (c) { if (c) node.appendChild(c); });
+  return node;
+}
+
+function fmtTime(iso) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+// ---------- Cognito sign-in (USER_PASSWORD_AUTH, no SDK needed) ----------
+function signIn(email, password) {
+  return fetch("https://cognito-idp." + CONFIG.region + ".amazonaws.com/", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-amz-json-1.1",
+      "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth"
+    },
+    body: JSON.stringify({
+      AuthFlow: "USER_PASSWORD_AUTH",
+      ClientId: CONFIG.clientId,
+      AuthParameters: { USERNAME: email, PASSWORD: password }
+    })
+  }).then(function (r) {
+    return r.json().then(function (data) {
+      if (!r.ok) throw new Error(data.message || "Sign-in failed");
+      if (!data.AuthenticationResult) throw new Error("Unexpected sign-in step: " + (data.ChallengeName || "unknown"));
+      return data.AuthenticationResult.IdToken;
+    });
+  });
+}
+
+function startSession(idToken) {
+  var claims = decodeJwt(idToken);
+  if (claims.exp * 1000 < Date.now()) { signOut(); return; }
+  state.idToken = idToken;
+  state.email = (claims.email || "").toLowerCase();
+  var groups = claims["cognito:groups"] || [];
+  state.isAgent = groups.indexOf("agents") >= 0;
+  store("idToken", idToken);
+
+  $("who").textContent = state.email + " - " + (state.isAgent ? "Agent" : "Requester");
+  $("signout").style.display = "";
+  $("login").style.display = "none";
+  $("app").style.display = "";
+  $("listTitle").textContent = state.isAgent ? "All tickets" : "My tickets";
+  $("emailHint").textContent = CONFIG.helpAddress
+    ? "You can also open a ticket by emailing " + CONFIG.helpAddress + ". Put P1 or URGENT in the subject for critical issues."
+    : "";
+  buildHead();
+  refresh();
+}
+
+function signOut() {
+  store("idToken", null);
+  state.idToken = null;
+  $("app").style.display = "none";
+  $("login").style.display = "";
+  $("signout").style.display = "none";
+  $("who").textContent = "";
+}
+
+// ---------- API calls ----------
+function api(method, path, body) {
+  return fetch(CONFIG.apiUrl + path, {
+    method: method,
+    headers: { "Authorization": state.idToken, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) {
+    if (r.status === 401) { signOut(); throw new Error("Session expired - please sign in again"); }
+    return r.json().then(function (data) {
+      if (!r.ok) throw new Error(data.error || data.message || ("HTTP " + r.status));
+      return data;
+    });
+  });
+}
+
+function uploadFile(ticketId, file) {
+  var type = file.type || "application/octet-stream";
+  return api("POST", "/tickets/" + ticketId + "/attachments", { filename: file.name, content_type: type })
+    .then(function (res) {
+      return fetch(res.upload_url, { method: "PUT", headers: { "Content-Type": res.content_type }, body: file });
+    })
+    .then(function (r) { if (!r.ok) throw new Error("Upload failed (HTTP " + r.status + ")"); });
+}
+
+// ---------- Ticket list ----------
+function buildHead() {
+  var cols = state.isAgent
+    ? ["ID", "Title", "Priority", "Status", "Requester", "Assignee", "SLA due", "Via"]
+    : ["ID", "Title", "Priority", "Status", "Assignee", "Opened"];
+  var head = $("headRow");
+  head.innerHTML = "";
+  cols.forEach(function (c) { head.appendChild(el("th", { text: c })); });
+}
+
+function slaCell(t) {
+  var done = t.status === "Resolved" || t.status === "Closed";
+  var text = fmtTime(t.sla_due);
+  if (t.escalated) return el("td", { class: "warn", text: text + " (escalated)" });
+  if (!done && new Date(t.sla_due) < new Date()) return el("td", { class: "warn", text: text + " (overdue)" });
+  return el("td", { text: text });
+}
+
+function renderList(tickets) {
+  var body = $("rows");
+  body.innerHTML = "";
+  $("empty").style.display = tickets.length ? "none" : "";
+  tickets.forEach(function (t) {
+    var cells = [
+      el("td", { text: t.ticket_id }),
+      el("td", { text: t.title }),
+      el("td", {}, [el("span", { class: "badge " + t.priority, text: t.priority })]),
+      el("td", {}, [el("span", { class: "badge status", text: t.status })])
+    ];
+    if (state.isAgent) {
+      cells.push(el("td", { text: t.requester }));
+      cells.push(el("td", { text: t.assignee || "-" }));
+      cells.push(slaCell(t));
+      cells.push(el("td", { text: t.source }));
+    } else {
+      cells.push(el("td", { text: t.assignee || "-" }));
+      cells.push(el("td", { text: fmtTime(t.created_at) }));
+    }
+    body.appendChild(el("tr", { class: "click", onclick: function () { openTicket(t.ticket_id); } }, cells));
+  });
+}
+
+function refresh() {
+  if (!state.idToken) return;
+  api("GET", "/tickets").then(function (data) {
+    renderList(data.tickets);
+    $("refreshed").textContent = "Updated " + new Date().toLocaleTimeString();
+    if (state.selected) openTicket(state.selected, true);
+  }).catch(function (e) { $("refreshed").textContent = e.message; });
+}
+
+// ---------- Ticket detail ----------
+function openTicket(id, quiet) {
+  state.selected = id;
+  api("GET", "/tickets/" + id).then(renderDetail).catch(function (e) { if (!quiet) alert(e.message); });
+}
+
+function renderDetail(t) {
+  var box = $("detail");
+  box.style.display = "";
+  box.innerHTML = "";
+  box.appendChild(el("h2", { text: t.ticket_id + " - " + t.title }));
+  box.appendChild(el("div", {}, [
+    el("span", { class: "badge " + t.priority, text: t.priority }), document.createTextNode(" "),
+    el("span", { class: "badge status", text: t.status }),
+    el("span", { class: "muted", text: "  Opened " + fmtTime(t.created_at) + " via " + t.source + " by " + t.requester })
+  ]));
+  box.appendChild(el("pre", { class: "desc", text: t.description || "(no description)" }));
+  box.appendChild(el("div", { class: "muted", text: "Assigned to: " + (t.assignee || "nobody") + "   |   SLA due: " + fmtTime(t.sla_due) + (t.escalated ? " (escalated)" : "") }));
+
+  if ((t.attachment_links || []).length) {
+    box.appendChild(el("label", { text: "Attachments" }));
+    t.attachment_links.forEach(function (a) {
+      box.appendChild(el("div", {}, [el("a", { href: a.url, target: "_blank", rel: "noopener", text: a.name })]));
+    });
+  }
+
+  if (state.isAgent) {
+    var status = el("select", { id: "newStatus" });
+    ["Open", "Acknowledged", "In Progress", "Resolved", "Closed"].forEach(function (s) {
+      var opt = el("option", { value: s, text: s });
+      if (s === t.status) opt.selected = true;
+      status.appendChild(opt);
+    });
+    var note = el("input", { id: "note", placeholder: "Optional note for the history" });
+    var msg = el("div", { class: "msg" });
+    box.appendChild(el("label", { text: "Agent actions" }));
+    box.appendChild(el("div", { class: "row" }, [status, note]));
+    box.appendChild(el("div", { style: "margin-top:10px; display:flex; gap:8px" }, [
+      el("button", { text: "Assign to me", onclick: function () {
+        var body = { assignee: state.email };
+        if (t.status === "Open") body.status = "Acknowledged";
+        update(t.ticket_id, body, msg);
+      } }),
+      el("button", { class: "secondary", text: "Update status", onclick: function () {
+        update(t.ticket_id, { status: status.value, note: note.value }, msg);
+      } })
+    ]));
+    box.appendChild(msg);
+  }
+
+  box.appendChild(el("label", { text: "History" }));
+  var list = el("ul", { class: "history" });
+  (t.history || []).forEach(function (h) {
+    list.appendChild(el("li", { text: fmtTime(h.at) + " - " + h.by + ": " + h.action }));
+  });
+  box.appendChild(list);
+}
+
+function update(id, body, msgEl) {
+  api("PATCH", "/tickets/" + id, body).then(function () {
+    showMsg(msgEl, "Saved", true);
+    refresh();
+  }).catch(function (e) { showMsg(msgEl, e.message, false); });
+}
+
+// ---------- Wire up ----------
+$("loginForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  showMsg($("loginMsg"), "Signing in...", true);
+  signIn($("email").value.trim(), $("password").value)
+    .then(startSession)
+    .catch(function (err) { showMsg($("loginMsg"), err.message, false); });
+});
+
+$("newForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var btn = $("createBtn");
+  btn.disabled = true;
+  var file = $("file").files[0];
+  var created;
+  api("POST", "/tickets", {
+    title: $("title").value,
+    priority: $("priority").value,
+    description: $("description").value
+  }).then(function (t) {
+    created = t;
+    return file ? uploadFile(t.ticket_id, file) : null;
+  }).then(function () {
+    showMsg($("newMsg"), "Created " + created.ticket_id + (file ? " with attachment" : ""), true);
+    $("newForm").reset();
+    refresh();
+    openTicket(created.ticket_id);
+  }).catch(function (err) {
+    showMsg($("newMsg"), err.message, false);
+  }).then(function () { btn.disabled = false; });
+});
+
+$("signout").addEventListener("click", signOut);
+$("refresh").addEventListener("click", refresh);
+setInterval(refresh, 15000);
+
+var saved = load("idToken");
+if (saved) { try { startSession(saved); } catch (e) { signOut(); } }
+</script>
+</body>
+</html>

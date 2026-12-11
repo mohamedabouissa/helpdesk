@@ -1,0 +1,19 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+tfplan
+plan.txt
+drift.txt
+checkov.txt
+.build/
+
+# Secrets and local settings (never commit)
+terraform.tfvars
+backend.hcl
+*.pem
+.env
+
+# Python
+__pycache__/

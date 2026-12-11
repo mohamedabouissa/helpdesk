@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored
+# (it holds the demo password). The pipeline gets the same content from the
+# GitHub secret TFVARS.
+
+oncall_email = "you+oncall@gmail.com"
+
+# email => group. Use addresses you can open: each one gets an SNS confirmation email.
+demo_users = {
+  "you+requester@gmail.com" = "requesters"
+  "you+agent@gmail.com"     = "agents"
+}
+
+demo_password = "Change-Me-2026!"
+
+email_domain        = "help.2zcloud.net"
+enable_email_intake = true

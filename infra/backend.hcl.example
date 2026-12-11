@@ -1,0 +1,3 @@
+# Copy to backend.hcl, put the bucket name from the bootstrap output, then:
+#   terraform init -backend-config=backend.hcl
+bucket = "helpdesk-tfstate-123456789012"

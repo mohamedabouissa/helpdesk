@@ -1,0 +1,7 @@
+output "bucket" {
+  value = aws_s3_bucket.site.id
+}
+
+output "url" {
+  value = "https://${aws_cloudfront_distribution.site.domain_name}"
+}
