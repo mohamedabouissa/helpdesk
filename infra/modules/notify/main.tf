@@ -20,21 +20,17 @@ data "aws_caller_identity" "current" {}
 
 data "aws_iam_policy_document" "escalations" {
   statement {
-    sid       = "OwnerFullAccess"
-    actions   = ["sns:*"]
-    resources = [aws_sns_topic.escalations.arn]
-    principals {
-      type        = "AWS"
-      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
-    }
-  }
-  statement {
     sid       = "CloudWatchAlarms"
     actions   = ["sns:Publish"]
     resources = [aws_sns_topic.escalations.arn]
     principals {
       type        = "Service"
       identifiers = ["cloudwatch.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
     }
   }
 }

@@ -75,10 +75,10 @@ module "email" {
 # ---------- Portal page (needs the API URL and Cognito client, so it lives here) ----------
 locals {
   index_html = templatefile("${path.root}/../web/index.html.tftpl", {
-    api_url       = module.api.api_url
-    client_id     = module.auth.client_id
-    region        = var.region
-    help_address  = var.enable_email_intake ? "support@${var.email_domain}" : ""
+    api_url      = module.api.api_url
+    client_id    = module.auth.client_id
+    region       = var.region
+    help_address = var.enable_email_intake ? "support@${var.email_domain}" : ""
   })
 }
 

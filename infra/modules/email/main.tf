@@ -128,10 +128,10 @@ module "fn" {
   timeout            = 20
 
   environment = {
-    TABLE_NAME    = var.table_name
+    TABLE_NAME     = var.table_name
     INBOUND_BUCKET = aws_s3_bucket.inbound.bucket
     INBOUND_PREFIX = "raw/"
-    SLA_MINUTES   = jsonencode(var.sla_minutes)
+    SLA_MINUTES    = jsonencode(var.sla_minutes)
   }
 }
 
