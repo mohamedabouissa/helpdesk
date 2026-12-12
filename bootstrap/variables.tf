@@ -8,3 +8,7 @@ variable "github_repo" {
   description = "GitHub repository allowed to deploy, as owner/name (for example mabouissa/helpdesk)"
   type        = string
 }
+
+variable "github_sub_prefix" {
+  type = string
+}
